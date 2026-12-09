@@ -1041,12 +1041,12 @@
     "autor": "Eduardo Medina T., Arturo Jensen I., Hans Niemeyer R., Hans-Gerhard Wilke, José Cembrano P., Marcelo García G., Rodrigo Riquelme S., Sergio Espinoza R., Guillermo Chong D.",
     "informe": "GB-141-142",
     "bounds": {
-      "n": -22.0,
-      "s": -22.499996,
-      "e": -69.500033,
-      "w": -70.293389
+      "n": -22.00022,
+      "s": -22.49911,
+      "e": -69.500792,
+      "w": -70.282218
     },
-    "overlay": "overlays/CGCH_GB_141_142_TextoyMapa.webp",
+    "overlay": "overlays/CGCH_GB_141_142_M203.webp",
     "leyenda": "leyendas/CGCH_GB_141_142_TextoyMapa_leyenda.jpg",
     "opacidad": 1.0,
     "recortado": true,
