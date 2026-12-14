@@ -371,6 +371,8 @@ def escribir(tablas, cartas, ingesta, out):
     (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     ingesta["totales"] = {t: len(f) for t, f in tablas.items()}
     (out / "ingesta.json").write_text(json.dumps(ingesta, ensure_ascii=False, indent=1), encoding="utf-8")
+    import sumar_grandes_yacimientos
+    sumar_grandes_yacimientos.sumar(out)
 
 
 def main():

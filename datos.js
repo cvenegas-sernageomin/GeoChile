@@ -3,10 +3,10 @@
    cada tipo trae sus filtros (multi / rango / texto). Usa globals del visor: map, L, PANE_GIRA, panel, togglePanel. */
 (function(){
 'use strict';
-const DATA_V='?v=20261016c';   // subir al regenerar datos/ (el service worker los guarda con caché primero)
+const DATA_V='?v=20261214b';   // subir al regenerar datos/ (el service worker los guarda con caché primero)
 const COLORES=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008b8b','#9a6324','#800000','#808000','#000075','#f032e6','#2a9d8f','#bcbd22','#7f7f7f'];
-const ICONO={geocronologia:'⏳',fosiles:'🦴',yacimientos:'⛏️',estructuras:'📐'};
-const RADIO={geocronologia:6,fosiles:6,yacimientos:5,estructuras:4};
+const ICONO={geocronologia:'⏳',fosiles:'🦴',yacimientos:'⛏️',estructuras:'📐',grandes:'💎'};
+const RADIO={geocronologia:6,fosiles:6,yacimientos:5,estructuras:4,grandes:8};
 const MAX_TABLA=400;
 const fmt=n=>n.toLocaleString('es-CL');
 const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -222,11 +222,13 @@ function abrirPopup(t,i,ll){
     let v=valor(t,k,i); if(v==null||v==='') continue;
     if(k==='region') v=String(v).replace(/\|/g,' · ');
     if(k==='certificado'&&!/^https:\/\//i.test(v)) continue;
+    if(k==='fuente_url'){ if(!/^https:\/\//i.test(v)) continue; const a=el('a',null,'Abrir fuente'); a.href=v; a.target='_blank'; a.rel='noopener noreferrer'; const r=el('tr'), c=el('td'); c.appendChild(a); r.appendChild(el('td',null,et)); r.appendChild(c); tb.appendChild(r); continue; }
     const tr=el('tr'); tr.appendChild(el('td',null,et)); tr.appendChild(el('td',null,String(v))); tb.appendChild(tr);
   }
   div.appendChild(tb);
   const ca=INDEX.cartas[t.d.c[i]];
-  if(ca){
+  if(ca&&ca.nota){ div.appendChild(el('div','fte',ca.nota)); }
+  else if(ca){
     const f=el('div','fte');
     const ti=ca.titulo||'';
     f.append('Carta: '+ti+(ca.anio&&!ti.includes(ca.anio)?` (${ca.anio})`:'')+(ca.gb?` · ${ca.gb}`:'')+'. Datos de la GDB oficial de SERNAGEOMIN. ');

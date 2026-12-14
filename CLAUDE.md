@@ -24,6 +24,7 @@ Servidor: config `geochile` (puerto 8794) en `.claude/launch.json`. Tras push, `
 
 ## Datos puntuales de las GDB (📍 Datos)
 `datos.js` + `datos/` (geocronología, fósiles, yacimientos, estructuras). El panel y sus filtros se generan solos desde `datos/index.json`.
+- **💎 Grandes yacimientos (2026-12-14)**: capa aparte, NO es de las GDB. Fuente `tools/grandes_yacimientos.csv` (lista tomada del Atlas EduCore de GRAIPH, sin verificar en fuentes primarias; posiciones revisadas sobre satélite, corregida Mina Invierno; las de prospectos sin rajo no se pueden comprobar); la genera `tools/sumar_grandes_yacimientos.py`, que `escribir()` llama sola. Publicada el 2026-12-14 por decisión del usuario, con crédito a GRAIPH.
 - Regenerar: `python -I -X utf8 tools/exportar_gdb_a_datos.py` (lee `..\cartas-geologicas-sernageomin\_mapas_por_ingresar\gdb_extraidos`, catálogo en `..\publicaciones-sernageomin\catalogo.csv`), luego `python -I -X utf8 tools/validar_datos.py` y `python -I -X utf8 tools/test_datos_lib.py`. Revisar `datos/ingesta.json` (GDB fallidas, duplicados, edades con unidad inferida).
 - Tras regenerar: subir **`DATA_V`** en `datos.js` (y el `?v=` de `datos.js` en `index.html` y `sw.js`) — `datos/*.json` se sirven con caché primero (`geochile-datos`). Al cambiar `sw.js`/shell subir también `VER`.
 - Los dominios Esri se resuelven **por GDB** (leyendo `GDB_Items`): un código como `DAT-UNIDAD-4` significa «a C14 AP» en unas plantillas y «Ga» en otras. Nunca unir dominios de varias GDB.
