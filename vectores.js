@@ -93,6 +93,7 @@ const GT={0:'Polygon',1:'MultiPolygon',2:'LineString',3:'MultiLineString'};
 function dibujar(){
   capaU.clearLayers(); capaF.clearLayers();
   const msg=document.getElementById('vmsg'); let n=0, nf=0, usados=0, leg={};
+  if(!msg) return;   // el cajón aún no se construyó (el mapa se movió antes de cargar el índice)
   const z=map.getZoom(), activo=U.on||F.on;
   const aviso=(t)=>{ msg.textContent=t||''; msg.classList.toggle('on',!!t); };
   if(!activo||!IDX){ aviso(''); actualizarCuenta(0,0,0); return; }

@@ -26,8 +26,6 @@
          background:#fff;border-bottom:1px solid #dbe4ec;cursor:pointer;user-select:none;
          min-height:48px}
   #phead:hover{background:#f7fafc}
-  #plogo{width:36px;height:36px;object-fit:contain;border-radius:6px;flex:none;
-         background:#fff;border:1px solid #d5dee7}
   #ptoggle{margin-left:auto;flex:none;min-width:52px;height:36px;line-height:1;cursor:pointer;
            border:1px solid #b7c6d4;background:#eef4f9;border-radius:8px;color:#1a5276;
            font-size:19px;font-weight:700;padding:0;display:flex;align-items:center;
@@ -119,7 +117,6 @@
   @media (max-width:640px){
     #panel{max-height:52vh;max-height:52dvh}
     #panel h1{font-size:13px}
-    #plogo{width:32px;height:32px}
     .leaflet-control-layers,.leaflet-control-zoom{font-size:15px}
   }
   #legmodal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;
@@ -230,7 +227,6 @@
     <div id="pgrip" aria-hidden="true" title="Arrastra para subir o bajar el panel"><i></i></div>
     <div id="phead" role="button" tabindex="0" aria-expanded="true" aria-controls="pbody"
          title="Mostrar u ocultar el panel">
-      <img id="plogo" src="assets/banner_sernageomin.jpg" alt="SERNAGEOMIN"/>
       <h1>Visor GeoChile</h1>
       <button id="pinstalar" class="pbtn" hidden title="Instalar GeoChile como app" aria-label="Instalar GeoChile como app">📲</button>
       <button id="payuda" class="pbtn" title="¿Cómo se usa?" aria-label="¿Cómo se usa?">?</button>
@@ -866,6 +862,6 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
 </script>
 <script src="viewer_legend.js?v=20260827"></script>
 <script src="datos.js?v=20261215a"></script>
-<script src="vectores.js?v=20261215a"></script>
+<script src="vectores.js?v=20261215b"></script>
 </body>
 </html>

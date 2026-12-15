@@ -1,11 +1,11 @@
 // Service worker del Visor GeoChile.
 // OJO: el origen cvenegas-sernageomin.github.io lo comparten varias PWA (Geonotas, catastro...):
 // solo se tocan las cachés con prefijo "geochile-", nunca las de las otras apps.
-const VER = 'geochile-shell-21';
+const VER = 'geochile-shell-22';
 const DATOS = 'geochile-datos';   // datos/*.json: caché aparte para que no se pierdan al subir VER
 const MAPAS = 'geochile-mapas';   // overlays y leyendas que el usuario abrió: quedan para usarlos sin señal
-const SHELL = ['./', 'index.html', 'capas.json', 'grilla_igm100k.json', 'viewer_legend.js?v=20260827', 'manifest.json', 'datos.js?v=20261215a', 'vectores.js?v=20261215a', 'vendor/leaflet-rotate.js', 'vendor/wmm.js',
-  'icons/icono.svg', 'icons/icono-192.png', 'assets/banner_sernageomin.jpg',
+const SHELL = ['./', 'index.html', 'capas.json', 'grilla_igm100k.json', 'viewer_legend.js?v=20260827', 'manifest.json', 'datos.js?v=20261215a', 'vectores.js?v=20261215b', 'vendor/leaflet-rotate.js', 'vendor/wmm.js',
+  'icons/icono.svg', 'icons/icono-192.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 
 self.addEventListener('install', e => {
