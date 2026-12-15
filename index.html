@@ -241,7 +241,7 @@
       <label>Transparencia <input type="range" min="0" max="1" step="0.05"/></label>
       <button type="button">ⓘ Leyenda</button>
       <a class="pdf" target="_blank" rel="noopener noreferrer">⬇ PDF</a>
-      <a class="gdb" target="_blank" rel="noopener noreferrer">⬇ GDB</a>
+      <a class="gdb" target="_blank" rel="noopener noreferrer">⬇ Datos SIG</a>
     </div>
     <div id="pbody">
       <div id="grilla">
@@ -272,7 +272,7 @@
     <section class="intro-p"><div class="ico">📲</div><h2>Más herramientas</h2>
       <ul><li>Arriba a la derecha cambias el fondo: satelital, topográfico u OpenTopoMap.</li>
         <li><b>Grilla IGM 1:100.000</b> muestra las hojas y te lleva a cada una.</li>
-        <li><b>📊 Datos digitales de las GDB</b> agrupa los datos vectoriales por geometría: <b>puntos</b> (dataciones, fósiles, yacimientos, estructuras), <b>líneas</b> (fallas) y <b>polígonos</b> (unidades geológicas), con filtros por edad, litología, método y texto; los puntos tienen además tabla y descarga en CSV.</li>
+        <li><b>📊 Explorar datos</b> (botón del panel o botón 📊 del mapa) abre un cajón con las capas de datos: <b>dataciones, fósiles, yacimientos, estructuras, fallas y unidades geológicas</b>. Toca una capa para verla en el mapa y combina filtros por edad, litología, método, tipo o texto; los filtros activos aparecen como etiquetas que se quitan con ✕. Los puntos tienen además tabla y descarga en CSV.</li>
         <li><b>◎</b> te ubica con el GPS y te sigue, también en auto; la <b>N</b> hace que el mapa gire según tu rumbo. Con dos dedos lo giras a mano.</li>
         <li>Instala GeoChile como app con el botón <b>📲</b>: los mapas que abras quedan guardados para verlos sin señal.</li>
         <li>Esta ayuda vuelve con el botón <b>?</b>.</li></ul></section>
@@ -309,7 +309,7 @@ const overlays = {}; // id -> L.imageOverlay
 
 /* ---- Grilla de hojas IGM 1:100.000 de todo Chile (455 hojas) ----
    Viene de grilla_igm100k.json (generado por tools/generar_grilla.py desde INDICE_HOJAS_100.kmz).
-   Cada hoja: c=codigo, nom=nombre, b=[w,s,e,n], p=poligono, g=[[codigo,titulo,url GDB],...] */
+   Cada hoja: c=codigo, nom=nombre, b=[w,s,e,n], p=poligono, g=[[codigo,titulo,url datos SIG],...] */
 const ESTILO_GRID = {color:'#b06a1f',weight:1,fillColor:'#ffffff',fillOpacity:.05};
 const ESTILO_GRID_HL = {color:'#d84315',weight:3,fillColor:'#ff7043',fillOpacity:.25};
 const gridLayer = L.layerGroup([], {pane:'pane_grilla'});
@@ -337,8 +337,8 @@ function popupHoja(h){
   const gdb=[...h.g];
   caps.forEach(c=>{ if(c.gdb && /^https:\/\/www\.sernageomin\.cl\//i.test(c.gdb) && !gdb.some(x=>x[2]===c.gdb)) gdb.push([c.gdb_codigo||'',c.titulo,c.gdb]); });
   if(caps.length) html+='<div style="margin-top:6px"><b>Mapas en el visor</b>'+caps.map(c=>`<br>🗺️ <a href="#" data-capa="${escH(c.id)}">${escH(c.titulo)}</a>`).join('')+'</div>';
-  if(gdb.length) html+='<div style="margin-top:6px"><b>Geodatabase (portal SERNAGEOMIN)</b>'+gdb.map(g=>`<br>⬇ <a href="${escH(g[2])}" target="_blank" rel="noopener noreferrer">${escH(g[0])} · ${escH(g[1])}</a>`).join('')+'</div>';
-  if(!caps.length && !gdb.length) html+='<div style="margin-top:6px;color:#667">Sin mapa ni GDB asociados todavía.</div>';
+  if(gdb.length) html+='<div style="margin-top:6px"><b>Datos SIG (portal SERNAGEOMIN)</b>'+gdb.map(g=>`<br>⬇ <a href="${escH(g[2])}" target="_blank" rel="noopener noreferrer">${escH(g[0])} · ${escH(g[1])}</a>`).join('')+'</div>';
+  if(!caps.length && !gdb.length) html+='<div style="margin-top:6px;color:#667">Sin mapa ni datos SIG asociados todavía.</div>';
   return html;
 }
 function irACarta(cod){
@@ -638,7 +638,7 @@ function mostrarActiva(c,rng){
   if(pdfOk){ actPdf.href=c.pdf; actPdf.title='Abrir informe'+(c.informe?' '+c.informe:'')+' (PDF)'; }
   actPdf.style.display=pdfOk?'':'none';
   const gdbOk=c.gdb && /^https:\/\/www\.sernageomin\.cl\//i.test(c.gdb);
-  if(gdbOk){ actGdb.href=c.gdb; actGdb.title='Descargar GDB '+(c.gdb_codigo||'')+' (portal SERNAGEOMIN)'; }
+  if(gdbOk){ actGdb.href=c.gdb; actGdb.title='Descargar datos SIG '+(c.gdb_codigo||'')+' (portal SERNAGEOMIN)'; }
   actGdb.style.display=gdbOk?'flex':'none';
   activa.classList.add('on');
 }
@@ -683,11 +683,11 @@ function crearCapa(cont, c){
     a.title='Abrir informe'+(c.informe?' '+c.informe:'')+' (PDF)';
     ctl.appendChild(a);
   }
-  // GDB: enlace de descarga del Catálogo Digital de Publicaciones Geológicas (solo dominio SERNAGEOMIN)
+  // Datos SIG: enlace de descarga del Catálogo Digital de Publicaciones Geológicas (solo dominio SERNAGEOMIN)
   if(c.gdb && /^https:\/\/www\.sernageomin\.cl\//i.test(c.gdb)){
     const g=document.createElement('a');
     g.className='gdb'; g.href=c.gdb; g.target='_blank'; g.rel='noopener noreferrer';
-    g.textContent='⬇ GDB'; g.title='Descargar la geodatabase y datos SIG ('+(c.gdb_codigo||'')+') del portal de SERNAGEOMIN';
+    g.textContent='⬇ Datos SIG'; g.title='Descargar los datos SIG ('+(c.gdb_codigo||'')+') del portal de SERNAGEOMIN';
     ctl.appendChild(g);
   }
   div.appendChild(ctl);
@@ -865,7 +865,7 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
 }
 </script>
 <script src="viewer_legend.js?v=20260827"></script>
-<script src="datos.js?v=20261214b"></script>
-<script src="vectores.js?v=20261016b"></script>
+<script src="datos.js?v=20261215a"></script>
+<script src="vectores.js?v=20261215a"></script>
 </body>
 </html>

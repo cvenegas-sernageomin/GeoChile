@@ -1,12 +1,12 @@
-/* Unidades geológicas (polígonos) y fallas de las GDB, con filtros por edad, litología y ambiente.
+/* Unidades geológicas (polígonos) y fallas, con filtros por edad, litología y ambiente.
    Datos: repo geochile-vectores (un JSON por carta, se descargan solo las cartas que se ven y desde zoom 9).
    Reutiliza de datos.js (window.GCDATOS) los filtros desplegables. La litología es INFERIDA del texto de la unidad:
-   la GDB no trae un campo de litología en las unidades. */
+   las cartas no traen un campo de litología en las unidades. */
 (function(){
 'use strict';
 const G=window.GCDATOS;
 if(!G||typeof map==='undefined') return;
-const {el,fmt,norm,crearMulti,programar}=G;
+const {el,fmt,norm,crearMulti,programar,pintarPills,resumenSel}=G;
 const sec=document.getElementById('datos');
 const BASE='https://cvenegas-sernageomin.github.io/geochile-vectores/';
 const VEC_V='?v=20261016';
@@ -165,7 +165,7 @@ function popupUnidad(d,ui,ll){
   const edad=u.mx==null?'sin edad':`${(+u.mx).toLocaleString('es-CL')}${u.mn!==u.mx?' – '+(+u.mn).toLocaleString('es-CL'):''} Ma (${u.fe})`;
   const lito=u.lc+(u.lr&&u.lr.length?' — '+u.lr.join(', '):'');
   const p=filas(u.n||u.c||'Unidad geológica',[['Código',u.c],['Definición',u.d],['Ambiente',u.a],['Litología (inferida del texto)',lito],
-    ['Periodo',u.pe],['Época',u.em],['Edad',edad]],'Carta: '+tituloCarta(d)+'. Datos de la GDB oficial de SERNAGEOMIN; edad y litología resueltas por GeoChile.');
+    ['Periodo',u.pe],['Época',u.em],['Edad',edad]],'Carta: '+tituloCarta(d)+'. Datos oficiales de SERNAGEOMIN; edad y litología resueltas por GeoChile.');
   L.popup({maxWidth:340}).setLatLng(ll).setContent(p).openOn(map);
 }
 function popupFalla(p,ll){
@@ -201,15 +201,14 @@ function bloque(id,titulo,icono){
 function limpiarU(){
   U.resets.forEach(f=>f()); for(const k of Object.keys(U.fil)) U.fil[k].clear();
   extra.rango.min=extra.rango.max=null; extra.q=''; U.ui.querySelectorAll('.drango input,.dtxt').forEach(i=>{i.value='';});
-  actualizar();
+  U.pintaPills&&U.pintaPills(); actualizar();
 }
 function limpiarF(){
-  F.resets.forEach(f=>f()); for(const k of Object.keys(F.fil)) F.fil[k].clear(); extra.qf=''; F.ui.querySelectorAll('.dtxt').forEach(i=>{i.value='';}); actualizar();
+  F.resets.forEach(f=>f()); for(const k of Object.keys(F.fil)) F.fil[k].clear(); extra.qf=''; F.ui.querySelectorAll('.dtxt').forEach(i=>{i.value='';}); F.pintaPills&&F.pintaPills(); actualizar();
 }
 function construir(idx){
   IDX=idx;
-  G.cuenta('lineas',fmt(idx.totales.fallas)+' fallas'); G.cuenta('poligonos',fmt(idx.totales.poligonos)+' polígonos');
-  const msg=el('div','vmsg'); msg.id='vmsg'; G.raiz.insertBefore(msg,G.raiz.children[2]);   // aviso de zoom/carga, bajo la explicación
+  const msg=el('div','vmsg'); msg.id='vmsg'; G.msg.appendChild(msg);   // aviso de zoom/carga, arriba del cajón
 
   /* unidades */
   const bu=bloque('u','Unidades geológicas','🧱'); U.ui=bu.d;
@@ -217,6 +216,7 @@ function construir(idx){
   const fl=el('div','dfil'); bu.body.appendChild(fl);
   const tp=el('div','dtop'), cu=el('div','dcount'); cu.id='vcu'; cu.style.margin='0'; const bl=el('button','dlimpiar','✕ Limpiar todo'); bl.type='button'; bl.onclick=limpiarU;
   tp.append(cu,bl); fl.appendChild(tp);
+  U.pills=el('div','dpills'); fl.appendChild(U.pills);
   const gc=el('div','dgrp'); gc.appendChild(el('b',null,'Colorear por'));
   const sel=el('select','vsel'); [['edad','Edad (periodo)'],['litologia','Litología'],['ambiente','Ambiente']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; sel.appendChild(o); });
   sel.onchange=()=>{ extra.colorear=sel.value; dibujar(); }; gc.appendChild(sel); fl.appendChild(gc);
@@ -234,7 +234,7 @@ function construir(idx){
   const gq=el('div','dgrp'); gq.appendChild(el('b',null,'Buscar en nombre, código o definición')); const q=el('input','dtxt'); q.type='search'; q.placeholder='p. ej. granodiorita, Formación…';
   q.oninput=()=>{ extra.q=q.value.trim(); actualizar(); }; gq.appendChild(q); fl.appendChild(gq);
   fl.appendChild(Object.assign(el('div','dleg'),{id:'vleg'}));
-  fl.appendChild(el('div','vnota','La litología se infiere del nombre y la definición de cada unidad (la GDB no la trae como campo). «Sin edad» = la unidad no declara época, periodo ni edad numérica.'));
+  fl.appendChild(el('div','vnota','La litología se infiere del nombre y la definición de cada unidad (las cartas no la traen como campo). «Sin edad» = la unidad no declara época, periodo ni edad numérica.'));
   chk.onchange=()=>{ U.on=chk.checked; fl.classList.toggle('on',U.on); if(U.on) capaU.addTo(map); else capaU.remove(); actualizar(); };
 
   /* fallas */
@@ -243,6 +243,7 @@ function construir(idx){
   const ff=el('div','dfil'); bf.body.appendChild(ff);
   const tf=el('div','dtop'), cn=el('div','dcount'); cn.id='vcf'; cn.style.margin='0'; const blf=el('button','dlimpiar','✕ Limpiar todo'); blf.type='button'; blf.onclick=limpiarF;
   tf.append(cn,blf); ff.appendChild(tf);
+  F.pills=el('div','dpills'); ff.appendChild(F.pills);
   F.fil={};
   const g1=el('div','dgrp'); crearMulti(F,{campo:'tipo',etiqueta:'Tipo de falla',valores:F0.falla},g1); ff.appendChild(g1);
   const g2=el('div','dgrp'); crearMulti(F,{campo:'obs',etiqueta:'Trazo',valores:[['Observada',0],['Inferida / cubierta',0],['Sin dato',0]]},g2); ff.appendChild(g2);
@@ -251,10 +252,11 @@ function construir(idx){
   ff.appendChild(el('div','vnota','Rojo: inversas · azul: normales · verde: de rumbo · gris: indeterminadas y fotolineamientos. Línea punteada: trazo inferido o cubierto.'));
   cf.onchange=()=>{ F.on=cf.checked; ff.classList.toggle('on',F.on); if(F.on) capaF.addTo(map); else capaF.remove(); actualizar(); };
 
-  G.grupo('poligonos').appendChild(bu.d); G.grupo('lineas').appendChild(bf.d);
-  [['poligonos',bu.d],['lineas',bf.d]].forEach(([g,d])=>{ d.open=false; });
+  G.registrar('vec_f','〰️','Fallas',idx.totales.fallas,bf.d,50); G.registrar('vec_u','🧱','Unidades geológicas',idx.totales.poligonos,bu.d,60);
   // programar() de datos.js llama a t.aplicar: aquí es redibujar
   U.aplicar=actualizar; F.aplicar=actualizar; U.id='vec_u'; F.id='vec_f';
+  const defs=(t,et)=>()=>pintarPills(t,Object.entries(et).filter(([c])=>t.fil[c]&&t.fil[c].size).map(([c,n])=>({txt:`${n}: ${resumenSel(t.fil[c])}`,quitar:()=>{ t.fil[c].clear(); t.resetPor[c](); programar(t); }})));
+  U.pintaPills=defs(U,{epoca:'Época',litologia:'Litología',roca:'Roca',ambiente:'Ambiente'}); F.pintaPills=defs(F,{tipo:'Tipo',obs:'Trazo'});
 }
 fetch(BASE+'index.json'+VEC_V).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(construir)
   .catch(e=>console.warn('Sin vectores (geochile-vectores):',e));

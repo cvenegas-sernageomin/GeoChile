@@ -1,9 +1,10 @@
-/* Datos puntuales de las GDB (geocronología, fósiles, yacimientos, estructuras) con filtros.
+/* Explorador de datos (geocronología, fósiles, yacimientos, estructuras) con filtros.
    Lee datos/index.json (generado por tools/exportar_gdb_a_datos.py) y construye la interfaz sola:
-   cada tipo trae sus filtros (multi / rango / texto). Usa globals del visor: map, L, PANE_GIRA, panel, togglePanel. */
+   cada tipo trae sus filtros (multi / rango / texto). Usa globals del visor: map, L, PANE_GIRA, panel, togglePanel.
+   Todas las capas de datos (puntos, fallas, unidades) viven en un cajón propio con una fila de capas y sus filtros. */
 (function(){
 'use strict';
-const DATA_V='?v=20261214b';   // subir al regenerar datos/ (el service worker los guarda con caché primero)
+const DATA_V='?v=20261215a';   // subir al regenerar datos/ (el service worker los guarda con caché primero)
 const COLORES=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008b8b','#9a6324','#800000','#808000','#000075','#f032e6','#2a9d8f','#bcbd22','#7f7f7f'];
 const ICONO={geocronologia:'⏳',fosiles:'🦴',yacimientos:'⛏️',estructuras:'📐',grandes:'💎'};
 const RADIO={geocronologia:6,fosiles:6,yacimientos:5,estructuras:4,grandes:8};
@@ -25,13 +26,17 @@ css.textContent=`
 .dbody{padding:8px 10px 10px;border-top:1px solid #eef2f6}
 .dchk{display:flex;align-items:center;gap:8px;font-weight:600;color:#1a5276;font-size:14px;cursor:pointer}
 .dchk input{width:19px;height:19px;accent-color:#1a5276;margin:0}
-.dfil{margin-top:8px;display:none}
-.dfil.on{display:block}
-.dgrp{margin:8px 0}
+.dfil{margin-top:10px;display:none}
+.dfil.on{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}
+.dfil>*{flex:1 1 100%;margin:0}
+.dfil>.dgrp{flex:1 1 calc(50% - 10px);min-width:150px}
+.dfil>.dgrp.open,.dfil>.dgrp:has(.dtxt),.dfil>.dgrp:has(.drango){flex-basis:100%}
+.dgrp{margin:0}
 .dgrp>b{display:block;font-size:12px;color:#475569;margin-bottom:3px}
-.ddbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-size:14px;min-height:38px;padding:6px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer;color:#1e293b}
+.ddbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-size:14px;min-height:40px;padding:6px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:20px;cursor:pointer;color:#1e293b}
 .ddbtn b{font-weight:600}
-.ddbtn.act{border-color:#1a5276;background:#eaf2f8}
+.ddbtn.act{border-color:#1a5276;background:#1a5276;color:#fff}
+.ddbtn.act .fl{color:#dbeafe}
 .ddbtn .fl{font-size:11px;color:#1a5276}
 .ddpanel{display:none;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;background:#fff;overflow:hidden}
 .ddpanel.on{display:block}
@@ -48,7 +53,7 @@ css.textContent=`
 .ddgrp input{width:16px;height:16px;margin:0;accent-color:#1a5276}
 .ddrare{padding:5px 10px;font-size:11.5px;font-weight:700;color:#64748b;background:#f8fafc;text-transform:uppercase;letter-spacing:.04em}
 .dlimpiar{margin-left:auto;font-size:13px;font-weight:600;color:#9b1c1c;border:1px solid #e5b4b4;background:#fff5f5;border-radius:8px;padding:6px 11px;cursor:pointer;min-height:34px}
-.dtop{display:flex;align-items:center;gap:8px;margin-top:8px}
+.dtop{display:flex;align-items:center;gap:8px}
 .detq{position:relative;width:0;height:0}
 .detq .eb{position:absolute;left:-1px;bottom:12px;display:flex;align-items:center;gap:4px;background:#fff;color:#111;border:1px solid #111;padding:0 5px 0 4px;white-space:nowrap;
   box-shadow:0 1px 5px rgba(0,0,0,.45);font:600 12.5px/1 Arial,Helvetica,sans-serif;cursor:pointer}
@@ -83,6 +88,35 @@ css.textContent=`
 #dtabla td{padding:4px 7px;border-bottom:1px solid #e2e8f0;white-space:nowrap}
 #dtabla tr.f{cursor:pointer}
 #dtabla tr.f:hover td{background:#eaf2f8}
+/* ---- cajón «Explorador de datos» ---- */
+#dabrir{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;background:linear-gradient(135deg,#1a5276,#2e86c1);color:#fff;cursor:pointer;font-size:15px;font-weight:700;min-height:52px}
+#dabrir small{display:block;font-weight:400;font-size:12px;opacity:.9;margin-top:2px}
+#dabrir .ic{font-size:24px}
+.ctl-datos{background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:6px;width:34px;height:34px;font-size:18px;line-height:30px;cursor:pointer;padding:0}
+#dexp{position:fixed;z-index:1100;display:none;flex-direction:column;background:#fff;color:#1e293b;box-shadow:0 8px 32px rgba(0,0,0,.35);overflow:hidden}
+#dexp.on{display:flex}
+@media(min-width:760px){#dexp{top:10px;right:10px;bottom:10px;width:min(430px,46vw);border-radius:16px}}
+@media(max-width:759px){#dexp{left:0;right:0;bottom:0;max-height:62vh;border-radius:18px 18px 0 0}}
+.dxhead{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.dxhead h2{margin:0;font-size:17px;color:#1a5276;flex:1}
+.dxhead button{border:0;background:#f1f5f9;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer}
+.dchips{display:flex;flex-wrap:wrap;gap:5px;padding:2px 14px 10px;border-bottom:1px solid #e2e8f0}
+.dchip{display:inline-flex;align-items:center;gap:5px;border:1px solid #cbd5e1;background:#fff;border-radius:18px;padding:4px 9px;font-size:12.5px;cursor:pointer;min-height:32px;color:#334155}
+.dchip small{color:#64748b;font-size:11.5px}
+.dchip.on{border-color:#1a5276;background:#eaf2f8;color:#1a5276;font-weight:600}
+.dchip.on::after{content:'';width:7px;height:7px;border-radius:50%;background:#16a34a}
+.dchip.sel{background:#1a5276;border-color:#1a5276;color:#fff}
+.dchip.sel small{color:#dbeafe}
+.dexpbody{overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 16px;flex:1}
+.dexpbody .dtipo{display:none}
+.dexpbody .dtipo.sel{display:block}
+.dexpbody .dtipo>summary{display:none}
+.dexpbody .dbody{border:0;padding:0}
+.dexpvacio{font-size:13.5px;color:#475569;line-height:1.5}
+.dpills{display:flex;flex-wrap:wrap;gap:5px}
+.dpill{display:inline-flex;align-items:center;gap:5px;background:#eaf2f8;color:#1a5276;border:1px solid #bcd3e6;border-radius:14px;padding:3px 4px 3px 10px;font-size:12px;cursor:pointer}
+.dpill b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#1a5276;color:#fff;font-size:11px}
+.dpills:empty{display:none}
 `;
 document.head.appendChild(css);
 
@@ -231,7 +265,7 @@ function abrirPopup(t,i,ll){
   else if(ca){
     const f=el('div','fte');
     const ti=ca.titulo||'';
-    f.append('Carta: '+ti+(ca.anio&&!ti.includes(ca.anio)?` (${ca.anio})`:'')+(ca.gb?` · ${ca.gb}`:'')+'. Datos de la GDB oficial de SERNAGEOMIN. ');
+    f.append('Carta: '+ti+(ca.anio&&!ti.includes(ca.anio)?` (${ca.anio})`:'')+(ca.gb?` · ${ca.gb}`:'')+'. Datos oficiales de SERNAGEOMIN. ');
     const pdf=ca.gb&&PDF_GB[ca.gb];
     if(pdf&&(/^https:\/\//i.test(pdf)||/^[\w][\w./-]*$/.test(pdf))){
       const a=el('a',null,'⬇ Informe PDF'); a.href=pdf; a.target='_blank'; a.rel='noopener noreferrer'; f.appendChild(a);
@@ -323,7 +357,7 @@ function crearMulti(t,f,g){
   let hdrRaras=null;
   if(raras.length){ hdrRaras=el('div','ddrare','Menos usados'); lista.appendChild(hdrRaras); raras.forEach(([v,n])=>fila(v,n)); }
   resumen=()=>{
-    const n=sel.size; btn.classList.toggle('act',n>0);
+    const n=sel.size; btn.classList.toggle('act',n>0); if(t.pintaPills) t.pintaPills();
     btn.replaceChildren(el('b',null,f.etiqueta),el('span','fl',(n?`${n} de ${f.valores.length}`:'todos')+(panel.classList.contains('on')?' ▴':' ▾')));
     cabeceras.forEach(h=>{ const m=filas.filter(x=>x.grp===h.gr); h.c.checked=m.length>0&&m.every(x=>x.cb.checked); });
   };
@@ -339,10 +373,11 @@ function crearMulti(t,f,g){
   btn.onclick=()=>{
     const abrir=!panel.classList.contains('on');
     t.ui.querySelectorAll('.ddpanel.on').forEach(p=>p.classList.remove('on'));
-    panel.classList.toggle('on',abrir); t.ui.querySelectorAll('.ddbtn').forEach(b=>b._r&&b._r());
+    panel.classList.toggle('on',abrir); g.classList.toggle('open',abrir); t.ui.querySelectorAll('.dgrp.open').forEach(x=>{ if(x!==g&&!x.querySelector('.ddpanel.on')) x.classList.remove('open'); }); t.ui.querySelectorAll('.ddbtn').forEach(b=>b._r&&b._r());
     if(abrir&&f.valores.length>8&&!matchMedia('(pointer:coarse)').matches) q.focus();
   };
-  btn._r=resumen; t.resets.push(()=>{ filas.forEach(x=>{x.cb.checked=false;}); q.value=''; filtrar(); resumen(); });
+  const reset=()=>{ filas.forEach(x=>{x.cb.checked=false;}); q.value=''; filtrar(); resumen(); };
+  btn._r=resumen; t.resets.push(reset); (t.resetPor=t.resetPor||{})[f.campo]=reset;
   resumen(); g.append(btn,panel);
 }
 function crearFiltros(t,cont){
@@ -356,26 +391,43 @@ function crearFiltros(t,cont){
       const e=t.fil[f.campo]={min:null,max:null}, w=el('div','drango');
       const a=el('input'), b=el('input'); a.type=b.type='number'; a.step=b.step='any';
       a.placeholder='mín '+f.min; b.placeholder='máx '+f.max; a.setAttribute('aria-label',f.etiqueta+' mínimo'); b.setAttribute('aria-label',f.etiqueta+' máximo');
-      const lee=()=>{ e.min=a.value===''?null:+a.value; e.max=b.value===''?null:+b.value; programar(t); };
-      a.oninput=b.oninput=lee; w.append(a,'–',b); g.appendChild(w);
+      const lee=()=>{ e.min=a.value===''?null:+a.value; e.max=b.value===''?null:+b.value; programar(t); t.pintaPills(); };
+      (t.rangoUI=t.rangoUI||{})[f.campo]=[a,b]; a.oninput=b.oninput=lee; w.append(a,'–',b); g.appendChild(w);
     }else{
       g.appendChild(el('b',null,f.etiqueta));
       const e=t.fil[f.campo]={q:''}, i=el('input','dtxt'); i.type='search'; i.placeholder=f.etiqueta+'…';
-      i.oninput=()=>{ e.q=i.value.trim(); programar(t); }; g.appendChild(i);
+      (t.textoUI=t.textoUI||{})[f.campo]=i; i.oninput=()=>{ e.q=i.value.trim(); programar(t); t.pintaPills(); }; g.appendChild(i);
     }
     cont.appendChild(g);
   }
+}
+/* ---- filtros activos como etiquetas que se quitan con ✕ ---- */
+function resumenSel(set){ const a=[...set]; return a.length<=2?a.join(', '):`${a.slice(0,2).join(', ')} +${a.length-2}`; }
+function pintarPills(t,defs){
+  if(!t.pills) return;
+  t.pills.replaceChildren(...defs.map(({txt,quitar})=>{
+    const p=el('button','dpill'); p.type='button'; p.title='Quitar este filtro'; p.append(txt,el('b',null,'✕')); p.onclick=quitar; return p; }));
+}
+function defsPuntos(t){
+  const out=[];
+  for(const f of t.cfg.filtros){
+    const e=t.fil[f.campo]; if(!e) continue;
+    if(f.control==='multi' && e.size) out.push({txt:`${f.etiqueta}: ${resumenSel(e)}`,quitar:()=>{ e.clear(); t.resetPor[f.campo](); programar(t); }});
+    else if(f.control==='rango' && (e.min!=null||e.max!=null)) out.push({txt:`${f.etiqueta}: ${e.min??'…'} – ${e.max??'…'}`,quitar:()=>{ e.min=e.max=null; (t.rangoUI[f.campo]||[]).forEach(i=>{i.value='';}); programar(t); t.pintaPills(); }});
+    else if(f.control==='texto' && e.q) out.push({txt:`«${e.q}»`,quitar:()=>{ e.q=''; if(t.textoUI[f.campo]) t.textoUI[f.campo].value=''; programar(t); t.pintaPills(); }});
+  }
+  return out;
 }
 function limpiar(t){
   t.resets.forEach(f=>f());
   t.ui.querySelectorAll('.drango input,.dtxt').forEach(i=>{i.value='';});
   for(const f of t.cfg.filtros){ const e=t.fil[f.campo];
     if(f.control==='multi') e.clear(); else if(f.control==='rango'){e.min=e.max=null;} else e.q=''; }
-  aplicar(t);
+  aplicar(t); t.pintaPills();
 }
 document.addEventListener('click',ev=>{   // tocar fuera cierra los desplegables
-  document.querySelectorAll('#datos .ddpanel.on').forEach(p=>{
-    if(!p.parentElement.contains(ev.target)){ p.classList.remove('on'); const b=p.previousElementSibling; if(b&&b._r) b._r(); }
+  document.querySelectorAll('#dexp .ddpanel.on').forEach(p=>{
+    if(!p.parentElement.contains(ev.target)){ p.classList.remove('on'); p.parentElement.classList.remove('open'); const b=p.previousElementSibling; if(b&&b._r) b._r(); }
   });
 });
 async function activar(t,on){
@@ -390,7 +442,7 @@ async function activar(t,on){
       if(c){ const cnt={}; c.v.forEach(j=>{ if(j>=0) cnt[j]=(cnt[j]||0)+1; });
         Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).forEach((j,k)=>{ t.colores[c.d[j]]=COLORES[k%COLORES.length]; }); }
     }catch(e){
-      t.cuenta.textContent='No se pudo cargar (¿sin señal y sin haberlo abierto antes?)'; t.chk.checked=false; t.on=false; t.fl.classList.remove('on'); return;
+      t.cuenta.textContent='No se pudo cargar (¿sin señal y sin haberlo abierto antes?)'; t.chk.checked=false; t.on=false; t.fl.classList.remove('on'); refrescarChips(); return;
     }
   }
   t.capa.addTo(map); aplicar(t);
@@ -404,6 +456,7 @@ function crearTipo(id,cfg){
   const fl=el('div','dfil'); t.fl=fl; body.appendChild(fl);
   const tp=el('div','dtop'), bl=el('button','dlimpiar','✕ Limpiar todo'); bl.type='button'; bl.onclick=()=>limpiar(t);
   t.cuenta=el('div','dcount'); t.cuenta.style.margin='0'; tp.append(t.cuenta,bl); fl.appendChild(tp);
+  t.pills=el('div','dpills'); fl.appendChild(t.pills); t.pintaPills=()=>pintarPills(t,defsPuntos(t));
   crearFiltros(t,fl);
   t.leg=el('div','dleg'); fl.appendChild(t.leg);
   if(id==='geocronologia') fl.appendChild(el('div','dhint','Las etiquetas de edad aparecen al acercar el mapa (desde zoom 9); cuanto más cerca, más etiquetas.'));
@@ -416,22 +469,45 @@ function crearTipo(id,cfg){
 }
 map.on('moveend',()=>{ for(const t of Object.values(T)) if(t.on&&t.vista.checked) programar(t); });
 
-/* ---- estructura: Datos digitales de las GDB = puntos · líneas · polígonos ---- */
-const raiz=el('details'), rsum=el('summary',null,'📊 Datos digitales de las GDB'); raiz.append(rsum,
-  el('div','vacio','Datos vectoriales de las geodatabases oficiales de SERNAGEOMIN, por tipo de geometría: puntos, líneas y polígonos. Abre un grupo, marca la capa y filtra (p. ej. Geocronología: método U-Pb + época Mioceno; Unidades: época Jurásico + litología plutónica).'));
-const GRUPOS={}, NOMB_G={puntos:['📍','Puntos','dataciones, fósiles, yacimientos y estructuras'],lineas:['〰️','Líneas','fallas'],poligonos:['⬛','Polígonos','unidades geológicas']};
-for(const [k,[ic,tit,det]] of Object.entries(NOMB_G)){
-  const d=el('details','dgrupo'), s=el('summary',null,`${ic} ${tit}: ${det}`); const body=el('div','dgbody'); d.append(s,body); raiz.appendChild(d); GRUPOS[k]={d,s,body,base:`${ic} ${tit}: ${det}`};
+/* ---- cajón «Explorador de datos»: una fila de capas arriba y los filtros de la capa elegida debajo ---- */
+const dexp=el('aside'); dexp.id='dexp'; dexp.setAttribute('role','dialog'); dexp.setAttribute('aria-label','Explorador de datos');
+const dh=el('div','dxhead'), dx=el('button',null,'✕'); dx.type='button'; dx.setAttribute('aria-label','Cerrar'); dh.append(el('h2',null,'Explorador de datos'),dx);
+const dchips=el('div','dchips'), dmsg=el('div'), dbody=el('div','dexpbody');
+const dvacio=el('div','dexpvacio','Elige una capa para verla en el mapa y filtrarla: dataciones, fósiles, yacimientos, estructuras, fallas y unidades geológicas. Los filtros se combinan (p. ej. dataciones U-Pb del Mioceno) y puedes ver la tabla o descargar el CSV.');
+dbody.append(dmsg,dvacio); dexp.append(dh,dchips,dbody); document.body.appendChild(dexp);
+const CAPAS={};   // id -> {chip,d,chk,orden}
+function refrescarChips(){ for(const c of Object.values(CAPAS)) c.chip.classList.toggle('on',c.chk.checked); }
+function elegir(id,encender){
+  const c=CAPAS[id]; if(!c) return;
+  for(const o of Object.values(CAPAS)){ o.chip.classList.toggle('sel',o===c); o.d.classList.toggle('sel',o===c); }
+  dvacio.style.display='none'; dbody.scrollTop=0;
+  if(encender&&!c.chk.checked){ c.chk.checked=true; c.chk.dispatchEvent(new Event('change')); }
+  refrescarChips();
 }
-sec.appendChild(raiz);
-const cuentaGrupo=(k,txt)=>{ const g=GRUPOS[k]; if(g) g.s.textContent=g.base+(txt?` (${txt})`:''); };
-window.GCDATOS={el,fmt,norm,crearMulti,programar,raiz,grupo:k=>GRUPOS[k].body,cuenta:cuentaGrupo};   // vectores.js usa estos grupos
+function registrar(id,icono,titulo,n,d,orden){
+  const chip=el('button','dchip'); chip.type='button'; chip.append(`${icono} ${titulo}`,el('small',null,fmt(n)));
+  const chk=d.querySelector('input.don'); d.open=true; dbody.appendChild(d);
+  CAPAS[id]={chip,d,chk,orden:orden||50}; chip.onclick=()=>elegir(id,true);
+  chk.addEventListener('change',refrescarChips);
+  dchips.replaceChildren(...Object.values(CAPAS).sort((a,b)=>a.orden-b.orden).map(x=>x.chip));
+}
+const abrirDexp=on=>{ dexp.classList.toggle('on',on); };
+dx.onclick=()=>abrirDexp(false);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&dexp.classList.contains('on')&&!document.querySelector('dialog[open]')) abrirDexp(false); });
+L.DomEvent.disableClickPropagation(dexp); L.DomEvent.disableScrollPropagation(dexp);
+const bab=el('button'); bab.id='dabrir'; bab.type='button';
+const babt=el('span'); babt.append('Explorar datos de Chile',el('small',null,'Dataciones, fósiles, yacimientos, fallas y unidades, con filtros'));
+bab.append(el('span','ic','📊'),babt); bab.onclick=()=>abrirDexp(true);
+sec.appendChild(bab);
+const ctl=L.control({position:'topright'});
+ctl.onAdd=()=>{ const b=el('button','ctl-datos','📊'); b.type='button'; b.title='Explorar datos'; b.setAttribute('aria-label','Explorar datos'); L.DomEvent.disableClickPropagation(b); b.onclick=()=>abrirDexp(!dexp.classList.contains('on')); return b; };
+ctl.addTo(map);
+const cuentaGrupo=()=>{};
+const G_={registrar}; window.GCDATOS={el,fmt,norm,crearMulti,programar,registrar,elegir,pintarPills,resumenSel,msg:dmsg,cuenta:cuentaGrupo};   // vectores.js registra sus capas aquí
 fetch('capas.json').then(r=>r.json()).then(cs=>cs.forEach(c=>{ if(c.informe&&c.pdf&&!PDF_GB[c.informe]) PDF_GB[c.informe]=c.pdf; })).catch(()=>{});
 fetch('datos/index.json'+DATA_V).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(idx=>{
   INDEX=idx;
   const ids=Object.keys(idx.tipos); if(!ids.length) return;
-  const total=ids.reduce((a,k)=>a+idx.tipos[k].n,0);
-  cuentaGrupo('puntos',fmt(total)+' puntos');
-  ids.forEach(id=>GRUPOS.puntos.body.appendChild(crearTipo(id,idx.tipos[id])));
+  ids.forEach((id,k)=>{ const cfg=idx.tipos[id]; crearTipo(id,cfg); G_.registrar(id,ICONO[id]||'📍',cfg.titulo.replace(/\s*\(.*$/,''),cfg.n,T[id].ui,10+k); });
 }).catch(e=>console.warn('Sin datos puntuales:',e));
 })();

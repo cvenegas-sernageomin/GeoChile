@@ -16,7 +16,7 @@ import datos_lib as L  # noqa: E402
 
 CSV = AQUI / "grandes_yacimientos.csv"
 TIPO = "grandes"
-NOTA = ("Compilación no oficial basada en el Atlas de yacimientos de EduCore (GRAIPH), consultado el 14-12-2026; no sale de las GDB. "
+NOTA = ("Compilación no oficial basada en el Atlas de yacimientos de EduCore (GRAIPH), consultado el 14-12-2026; no sale de las cartas oficiales. "
         "«Verificación» se refiere a la existencia y el estado; sustancia, modelo y franja no se contrastaron una a una.")
 CAMPOS = [("nombre", "Nombre"), ("sustancia", "Sustancia"), ("tipo_yacimiento", "Tipo / modelo"),
           ("franja", "Franja metalogénica"), ("estado", "Estado"), ("region", "Región"), ("subtipo", "Recurso"),
@@ -49,7 +49,7 @@ def sumar(out):
             f["valores"] = [[k, n] for k, n in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))]
         filtros.append(f)
     index["tipos"][TIPO] = {"archivo": f"datos/{TIPO}.json", "n": len(filas),
-                            "titulo": "Grandes yacimientos (compilación, no GDB)", "filtros": filtros,
+                            "titulo": "Grandes yacimientos (compilación)", "filtros": filtros,
                             "popup": [list(p) for p in CAMPOS], "color_por": "subtipo",
                             "bytes": destino.stat().st_size}
     ruta.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
