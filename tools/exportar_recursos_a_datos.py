@@ -24,6 +24,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 import warnings
 import zipfile
 from collections import Counter
@@ -40,10 +41,13 @@ from pyproj import CRS, Transformer  # noqa: E402
 
 PROY = G.PROY
 RM_DIR = PROY / "publicaciones-sernageomin" / "Recursos Minerales"
+# Paquetes de otras series con las mismas tablas (van al final: ante un duplicado gana el punto ya cargado).
+EXTRA_ZIPS = [PROY / "publicaciones-sernageomin" / "Informe Registrado" / "M88_Atlas_IIIR_GIS.zip"]
 
 # Datum de las coordenadas UTM 19S de cada paquete. WGS84 = lo que dice PROYECCION en el .mdb (metadato, sin contrastar con la
 # lámina en M81/M82/M84/M85/M86); PSAD56 = declarado en los .TAB y en el texto del informe (M195, M305; M168/M169 por los .TAB).
 DATUM = {m: "WGS84" for m in ("M81", "M82", "M84", "M85", "M86", "M89", "M104", "M105")}
+DATUM["M88"] = "WGS84"   # contrastado por nombre con las GDB: mediana 45 m (PSAD56 daría 360 m)
 DATUM.update({m: "PSAD56" for m in ("M168", "M169", "M195", "M305")})
 _T = {
     "WGS84": Transformer.from_crs(32719, 4326, always_xy=True),
@@ -98,7 +102,7 @@ def num(v):
 def extraer(rm_dir, trabajo):
     """Extrae solo lo útil de cada zip a trabajo/<M>/ (ruta corta: MAX_PATH)."""
     paquetes = []
-    for z in sorted(rm_dir.glob("*.zip")):
+    for z in sorted(rm_dir.glob("*.zip")) + [z for z in EXTRA_ZIPS if z.exists()]:
         m = re.match(r"(M\d+)", z.name).group(1)
         destino = trabajo / m
         if not destino.exists():
@@ -402,6 +406,41 @@ def paquete_coquimbo(m, base, rep, salida):
 
 # ── integración con lo ya exportado de las GDB ───────────────────────────────
 
+SIN_NOMBRE = {"", "sn", "sinnombre"}
+
+
+def llave_nombre(s):
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode().lower())
+
+
+def metros(a, b):
+    return math.hypot((a["lon"] - b["lon"]) * math.cos(math.radians(a["lat"])), a["lat"] - b["lat"]) * 111000
+
+
+def indice_atlas(filas):
+    """{celda de ~0,01°: filas} para buscar vecinos a cientos de metros."""
+    ind = {}
+    for o in filas:
+        ind.setdefault((round(o["lon"] * 100), round(o["lat"] * 100)), []).append(o)
+    return ind
+
+
+def duplicado_atlas(r, indice):
+    """El atlas 1:150.000 repite gran parte de las cartas 1:100.000 con posiciones algo distintas: es duplicado si hay un
+    punto con el mismo nombre a <500 m, o (sin nombre en alguno) con la misma primera sustancia a <100 m, o a <30 m."""
+    a = llave_nombre(r.get("nombre"))
+    cx, cy = round(r["lon"] * 100), round(r["lat"] * 100)
+    primera = lambda x: llave_nombre(re.split(r"[/,(-]", x.get("sustancia") or "")[0])
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for o in indice.get((cx + dx, cy + dy), ()):
+                d, b = metros(r, o), llave_nombre(o.get("nombre"))
+                if d < 30 or (a == b and a not in SIN_NOMBRE and d < 500):
+                    return True
+                if d < 100 and (a in SIN_NOMBRE or b in SIN_NOMBRE) and primera(r) == primera(o):
+                    return True
+    return False
+
 def clave_cerca(r):
     return (round(r["lon"] * 4000), round(r["lat"] * 4000))   # celdas de ~28 m
 
@@ -456,13 +495,14 @@ def agregar_recursos(tablas, cartas, ingesta, args):
         ci = len(cartas)
         cartas.append({"m": m, "gb": None, "titulo": cat.get("titulo") or m, "anio": cat.get("ano"),
                        "autor": cat.get("autor"), "escala": cat.get("escala"), "region": region})
+        previos = indice_atlas(tablas["yacimientos"]) if m == "M88" else None   # solo contra lo ya cargado
         for tipo, filas in salida.items():
             for r in filas:
                 lon, lat = r["lon"], r["lat"]
                 if not (G.LON_RNG[0] <= lon <= G.LON_RNG[1] and G.LAT_RNG[0] <= lat <= G.LAT_RNG[1]):
                     rep["fuera_de_rango"] += 1
                     continue
-                if duplicado(tipo, r, indices[tipo]):
+                if duplicado_atlas(r, previos) if m == "M88" else duplicado(tipo, r, indices[tipo]):
                     rep[f"duplicados_{tipo}"] += 1
                     continue
                 r["region"] = r.get("region") or region

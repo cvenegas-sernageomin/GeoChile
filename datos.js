@@ -4,7 +4,7 @@
    Todas las capas de datos (puntos, fallas, unidades) viven en un cajón propio con una fila de capas y sus filtros. */
 (function(){
 'use strict';
-const DATA_V='?v=20261215a';   // subir al regenerar datos/ (el service worker los guarda con caché primero)
+const DATA_V='?v=20261216a';   // subir al regenerar datos/ (el service worker los guarda con caché primero)
 const COLORES=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008b8b','#9a6324','#800000','#808000','#000075','#f032e6','#2a9d8f','#bcbd22','#7f7f7f'];
 const ICONO={geocronologia:'⏳',fosiles:'🦴',yacimientos:'⛏️',estructuras:'📐',grandes:'💎'};
 const RADIO={geocronologia:6,fosiles:6,yacimientos:5,estructuras:4,grandes:8};
@@ -147,13 +147,27 @@ const valor=(t,k,i)=>{const c=t.col[k]; if(!c) return null; return c.num?c.v[i]:
 const lon=(t,i)=>t.d.lon[i]/t.d.esc, lat=(t,i)=>t.d.lat[i]/t.d.esc;
 
 /* ---- filtros ---- */
+/* «Sustancia» y «Mena» vienen como texto libre: el índice trae cómo partirlos (f.tok, ver tools/filtros_yacimientos.py) y aquí se aplica igual */
+const TOK_NULOS=new Set(['','no especificado','sin informacion','sin dato','s/i','n/d']);
+const claveTok=s=>norm(s).replace(/[^\x00-\x7f]/g,'').trim().replace(/\?+$/,'').replace(/\s+/g,' ').trim();
+function etiquetasTok(tok,texto){
+  if(texto==null||String(texto).startsWith('ASS-')) return [];
+  const s=tok.quitar?texto.replace(new RegExp(tok.quitar,'g'),''):texto, out=[];
+  for(const p of s.split(new RegExp(tok.sep))){
+    const k=claveTok(p); if(TOK_NULOS.has(k)||!/[a-z]/.test(k)) continue;
+    const e=tok.etq[k]; if(e&&!out.includes(e)) out.push(e);
+  }
+  return out;
+}
 function compilar(t){
   const preds=[];
   for(const f of t.cfg.filtros){
     const c=t.col[f.campo]; if(!c) continue;
     const e=t.fil[f.campo];
     if(f.control==='multi' && e.size){
-      const ok=new Set(); c.d.forEach((n,j)=>{ if(f.sep?n.split(f.sep).some(p=>e.has(p)):e.has(n)) ok.add(j); });
+      const ok=new Set();
+      if(f.tok&&!c.etq) c.etq=c.d.map(n=>etiquetasTok(f.tok,n));
+      c.d.forEach((n,j)=>{ if(f.tok?c.etq[j].some(p=>e.has(p)):f.sep?n.split(f.sep).some(p=>e.has(p)):e.has(n)) ok.add(j); });
       preds.push(i=>ok.has(c.v[i]));
     }else if(f.control==='rango' && (e.min!=null||e.max!=null)){
       preds.push(i=>{ const x=c.v[i]; return x!=null && (e.min==null||x>=e.min) && (e.max==null||x<=e.max); });

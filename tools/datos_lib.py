@@ -309,7 +309,7 @@ def normalizar_region(v):
         return FRONTERA
     # separar solo en guiones que unen regiones (todo guion entre nombres de región); los nombres cortos no llevan guion
     partes = []
-    for p in s.replace(" y la ", "-").split("-"):
+    for p in s.replace(" y la ", "-").replace("|", "-").split("-"):
         k = _sin_tildes(p).lower().strip()
         for frag, nombre in REGION_CANON:
             if frag in k:

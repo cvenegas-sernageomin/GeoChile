@@ -570,7 +570,8 @@
    "M84": "WGS84",
    "M85": "WGS84",
    "M86": "WGS84",
-   "M89": "WGS84"
+   "M89": "WGS84",
+   "M88": "WGS84"
   },
   "paquetes": {
    "M104": {
@@ -693,13 +694,18 @@
     "M89:yacimientos": 372,
     "cargados_yacimientos": 369,
     "duplicados_yacimientos": 3
+   },
+   "M88": {
+    "M88:yacimientos": 775,
+    "cargados_yacimientos": 182,
+    "duplicados_yacimientos": 593
    }
   }
  },
  "totales": {
   "geocronologia": 7012,
   "fosiles": 1605,
-  "yacimientos": 8100,
+  "yacimientos": 8282,
   "estructuras": 14053
  }
 }

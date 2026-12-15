@@ -140,6 +140,7 @@ def cargar_catalogo(ruta):
         return out
     with open(ruta, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f, delimiter=";"):
+            r = {k.strip('\ufeff" '): v for k, v in r.items()}   # el catálogo se ha guardado con la cabecera entrecomillada
             out[r["codigo"].strip()] = r
     return out
 
@@ -365,6 +366,9 @@ def escribir(tablas, cartas, ingesta, out):
                     continue
                 f["min"], f["max"] = min(nums), max(nums)
             filtros.append(f)
+        if tipo == "yacimientos":   # sustancia y mena: de texto libre a lista desplegable (ver filtros_yacimientos.py)
+            import filtros_yacimientos
+            filtros = filtros_yacimientos.aplicar(filtros, data, L.decodificar)
         index["tipos"][tipo] = {"archivo": f"datos/{tipo}.json", "n": len(filas), "titulo": TITULO[tipo],
                                 "filtros": filtros, "popup": [list(p) for p in POPUP[tipo] if p[0] in data],
                                 "color_por": COLOR_POR[tipo], "bytes": (out / f"{tipo}.json").stat().st_size}
