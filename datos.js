@@ -430,21 +430,24 @@ document.addEventListener('click',ev=>{   // tocar fuera cierra los desplegables
     if(!p.parentElement.contains(ev.target)){ p.classList.remove('on'); p.parentElement.classList.remove('open'); const b=p.previousElementSibling; if(b&&b._r) b._r(); }
   });
 });
-async function activar(t,on){
-  t.on=on; t.fl.classList.toggle('on',on);
-  if(!on){ t.capa.remove(); if(t.etq) t.etq.remove(); t.sel=null; pintarResumen(); return; }
-  if(!t.d){
-    t.cuenta.textContent='Cargando…';
-    try{
+async function cargar(t){   // descarga y prepara los datos de la capa (sin encenderla); la usa también franjas.js
+  if(t.d) return true;
+  t.cuenta.textContent='Cargando…';
+  try{
       const r=await fetch(t.cfg.archivo+DATA_V); if(!r.ok) throw new Error(r.status);
       t.d=await r.json(); prepararColumnas(t);
       const c=t.col[t.cfg.color_por]; t.colores={};
       if(c){ const cnt={}; c.v.forEach(j=>{ if(j>=0) cnt[j]=(cnt[j]||0)+1; });
         Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).forEach((j,k)=>{ t.colores[c.d[j]]=COLORES[k%COLORES.length]; }); }
-    }catch(e){
-      t.cuenta.textContent='No se pudo cargar (¿sin señal y sin haberlo abierto antes?)'; t.chk.checked=false; t.on=false; t.fl.classList.remove('on'); refrescarChips(); return;
-    }
+      return true;
+  }catch(e){
+      t.d=null; t.cuenta.textContent='No se pudo cargar (¿sin señal y sin haberlo abierto antes?)'; return false;
   }
+}
+async function activar(t,on){
+  t.on=on; t.fl.classList.toggle('on',on);
+  if(!on){ t.capa.remove(); if(t.etq) t.etq.remove(); t.sel=null; pintarResumen(); return; }
+  if(!t.d && !await cargar(t)){ t.chk.checked=false; t.on=false; t.fl.classList.remove('on'); refrescarChips(); return; }
   t.capa.addTo(map); aplicar(t);
 }
 function crearTipo(id,cfg){
@@ -503,7 +506,7 @@ const ctl=L.control({position:'topright'});
 ctl.onAdd=()=>{ const b=el('button','ctl-datos','📊'); b.type='button'; b.title='Explorar datos'; b.setAttribute('aria-label','Explorar datos'); L.DomEvent.disableClickPropagation(b); b.onclick=()=>abrirDexp(!dexp.classList.contains('on')); return b; };
 ctl.addTo(map);
 const cuentaGrupo=()=>{};
-const G_={registrar}; window.GCDATOS={el,fmt,norm,crearMulti,programar,registrar,elegir,pintarPills,resumenSel,msg:dmsg,cuenta:cuentaGrupo};   // vectores.js registra sus capas aquí
+const G_={registrar}; window.GCDATOS={T,cargar,el,fmt,norm,crearMulti,programar,registrar,elegir,pintarPills,resumenSel,msg:dmsg,cuenta:cuentaGrupo};   // vectores.js registra sus capas aquí
 fetch('capas.json').then(r=>r.json()).then(cs=>cs.forEach(c=>{ if(c.informe&&c.pdf&&!PDF_GB[c.informe]) PDF_GB[c.informe]=c.pdf; })).catch(()=>{});
 fetch('datos/index.json'+DATA_V).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(idx=>{
   INDEX=idx;
